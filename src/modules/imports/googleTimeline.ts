@@ -90,7 +90,8 @@ function readLocation(value: unknown): { latitude: number; longitude: number } |
 function readTimestamp(...values: unknown[]): string | null {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) {
-      const date = new Date(value);
+      const numeric = /^\\d{10,13}$/.test(value.trim()) ? Number(value.trim()) : null;
+      const date = new Date(numeric === null ? value : (numeric > 10_000_000_000 ? numeric : numeric * 1000));
       if (Number.isFinite(date.getTime())) return date.toISOString();
     }
     if (typeof value === "number" && Number.isFinite(value)) {
@@ -272,7 +273,8 @@ function extractLegacySemantic(root: unknown, warnings: string[]): TimelinePoint
         if (point) points.push(point); else skipped++;
       }
       const waypointPath = isRecord(activity.waypointPath) ? asArray(activity.waypointPath.waypoints) : [];
-      waypointPath.forEach((waypoint, waypointIndex) => {
+      const simplifiedPath = isRecord(activity.simplifiedRawPath) ? asArray(activity.simplifiedRawPath.points) : [];
+      [...waypointPath, ...simplifiedPath].forEach((waypoint, waypointIndex) => {
         const point = makePoint(`${segmentId}-waypoint-${waypointIndex}`, readE7Location(waypoint), start, "track", "Route waypoint", "takeout-semantic", segmentId);
         if (point) points.push(point);
       });
