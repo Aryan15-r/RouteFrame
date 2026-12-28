@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { formatDistance, parseGoogleTimeline, type TimelineImportResult, type TimelinePoint } from "./modules/imports/googleTimeline";
-import { ArrowDownRight, ArrowRight, Check, ChevronRight, CircleHelp, CloudUpload, Compass, FileJson, Film, FolderOpen, Globe2, LockKeyhole, MapPin, Menu, Play, Route, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Check, ChevronRight, CircleHelp, CloudUpload, Compass, FileJson, Film, FolderOpen, Globe2, LockKeyhole, MapPin, Menu, Play, Route, ShieldCheck, Upload, X } from "lucide-react";
 
 type ImportFile = { name: string; size: number; kind: string };
 
@@ -177,7 +177,7 @@ function App() {
             </div>
             <aside className="format-panel"><div className="panel-kicker">SUPPORTED SOURCES</div><h3>Bring data from<br />your favourite places.</h3>{formats.map((f) => <div className="format-row" key={f.label}><span className="format-icon"><f.icon size={17} /></span><span><strong>{f.label}</strong><small>{f.detail}</small></span><ChevronRight size={15} /></div>)}<div className="privacy-callout"><LockKeyhole size={16} /><span><strong>Your data stays yours.</strong><small>Files are read in this browser. Nothing is uploaded to a RouteFrame server.</small></span></div></aside>
           </div>
-          <TimelineResults result={importResult} fileName={file?.name ?? ""} />}
+          {importResult && <TimelineResults result={importResult} fileName={file?.name ?? ""} />}
           <div className="import-foot"><CircleHelp size={14} /> Need help exporting your Google Maps Timeline? <a href="https://support.google.com/maps/answer/6258979" target="_blank" rel="noreferrer">View Google's guide <ArrowRight size={12} /></a></div>
         </section>
       )}
