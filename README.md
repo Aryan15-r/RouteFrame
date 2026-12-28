@@ -13,7 +13,7 @@ npm run dev
 
 ## Current status
 
-Phase 1 foundation is in progress. The initial application shell and import workspace are being built first. Import adapters, journey detection, map rendering, and video export will be implemented and tested in subsequent milestones.
+The first Google Timeline import milestone is implemented: the browser can parse supported phone exports and older Takeout JSON locally, extract coordinates and visits, estimate journey groups, and show an initial route plot. GPX/CSV/Apple adapters, geographic basemaps, editable journeys, cinematic animation, and video export remain future milestones.
 
 ## Privacy
 
