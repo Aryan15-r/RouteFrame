@@ -166,7 +166,6 @@ function buildJourneys(points: TimelinePoint[]): TimelineJourney[] {
     for (let i = 1; i < group.length; i++) distance += distanceKm(group[i - 1], group[i]);
     const start = group[0]?.timestamp ?? null;
     const end = group[group.length - 1]?.timestamp ?? null;
-    const date = start ? new Date(start).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "Undated";
     return { id: `journey-${index + 1}`, title: `Journey ${String(index + 1).padStart(2, "0")}`, start, end, points: group, distanceKm: distance };
   });
 }
