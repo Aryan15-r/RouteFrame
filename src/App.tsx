@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ArrowDownRight, ArrowRight, Check, ChevronRight, CircleHelp, CloudUpload, Compass, FileJson, Film, FolderOpen, Globe2, LockKeyhole, MapPin, Menu, Play, Plus, Route, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Check, ChevronRight, CircleHelp, CloudUpload, Compass, FileJson, Film, FolderOpen, Globe2, LockKeyhole, MapPin, Menu, Play, Route, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 
 type ImportFile = { name: string; size: number; kind: string; content: string };
 
