@@ -9,7 +9,7 @@
 - [ ] Browser QA at desktop and mobile widths
 
 ## Phase 2 — Import engine
-- [ ] Google Timeline JSON adapter (test multiple export shapes)
+- [x] Google Timeline JSON adapter (Android/iPhone phone exports and older Takeout shapes; tests added)
 - [ ] GPX parser
 - [ ] CSV parser with column mapping
 - [ ] Apple export format discovery and adapters
