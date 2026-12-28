@@ -1,18 +1,82 @@
 import { useCallback, useRef, useState } from "react";
+import { formatDistance, parseGoogleTimeline, type TimelineImportResult, type TimelinePoint } from "./modules/imports/googleTimeline";
 import { ArrowDownRight, ArrowRight, Check, ChevronRight, CircleHelp, CloudUpload, Compass, FileJson, Film, FolderOpen, Globe2, LockKeyhole, MapPin, Menu, Play, Route, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 
-type ImportFile = { name: string; size: number; kind: string; content: string };
+type ImportFile = { name: string; size: number; kind: string };
 
 const formats = [
   { label: "Google Maps Timeline", detail: "JSON export", ext: ".json", icon: FileJson },
-  { label: "GPX track", detail: "GPS Exchange Format", ext: ".gpx", icon: Route },
-  { label: "CSV locations", detail: "Latitude, longitude & time", ext: ".csv", icon: FolderOpen },
-  { label: "Apple location data", detail: "Supported exports", ext: ".json,.gpx,.csv", icon: Compass },
+  { label: "GPX track", detail: "Coming in the next milestone", ext: ".gpx", icon: Route },
+  { label: "CSV locations", detail: "Coming in the next milestone", ext: ".csv", icon: FolderOpen },
+  { label: "Apple location data", detail: "Format support under evaluation", ext: ".json", icon: Compass },
 ];
+
+
+function RoutePreview({ points }: { points: TimelinePoint[] }) {
+  const routePoints = points.filter((point) => point.kind !== "visit");
+  const source = routePoints.length ? routePoints : points;
+  const stride = Math.max(1, Math.ceil(source.length / 1800));
+  const sampled = source.filter((_, index) => index % stride === 0);
+  const latitudes = sampled.map((point) => point.latitude);
+  const longitudes = sampled.map((point) => point.longitude);
+  const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
+  const minLon = Math.min(...longitudes), maxLon = Math.max(...longitudes);
+  const latSpan = Math.max(maxLat - minLat, 0.0001);
+  const lonSpan = Math.max(maxLon - minLon, 0.0001);
+  const xy = (point: TimelinePoint) => ({
+    x: 32 + ((point.longitude - minLon) / lonSpan) * 536,
+    y: 28 + (1 - (point.latitude - minLat) / latSpan) * 264,
+  });
+  const path = sampled.map((point, index) => {
+    const position = xy(point);
+    return (index === 0 ? "M" : "L") + " " + position.x.toFixed(1) + " " + position.y.toFixed(1);
+  }).join(" ");
+  const markers = points.filter((point) => point.kind === "visit").slice(0, 60);
+  return <div className="route-preview">
+    <div className="route-preview-head"><span>COORDINATE ROUTE PREVIEW</span><span>{source.length.toLocaleString()} route points</span></div>
+    <svg viewBox="0 0 600 320" role="img" aria-label="Route preview plotted from imported GPS coordinates">
+      <defs><pattern id="previewGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" strokeOpacity=".07" strokeWidth="1"/></pattern><filter id="routeBlur"><feGaussianBlur stdDeviation="4" /></filter></defs>
+      <rect width="600" height="320" fill="url(#previewGrid)" />
+      {path && <><path d={path} fill="none" stroke="#d8a36e" strokeOpacity=".32" strokeWidth="8" filter="url(#routeBlur)" /><path d={path} fill="none" stroke="#e5b985" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></>}
+      {markers.map((point) => { const position = xy(point); return <g key={point.id}><circle cx={position.x} cy={position.y} r="7" fill="#f0c38f" fillOpacity=".2"/><circle cx={position.x} cy={position.y} r="3.5" fill="#f0c38f" stroke="#17130f" strokeWidth="1.5"/></g>; })}
+      {sampled.length > 0 && <><circle cx={xy(sampled[0]).x} cy={xy(sampled[0]).y} r="5" fill="#f3e7d4"/><circle cx={xy(sampled[sampled.length-1]).x} cy={xy(sampled[sampled.length-1]).y} r="5" fill="#d7a16c"/></>}
+    </svg>
+    <div className="route-preview-foot"><span><i className="legend-line" /> GPS path</span><span><i className="legend-dot" /> Visited places</span><span>Coordinate plot · basemap integration next</span></div>
+  </div>;
+}
+
+function TimelineResults({ result, fileName }: { result: TimelineImportResult; fileName: string }) {
+  const dateLabel = (value: string | null) => value
+    ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    : "Date unavailable";
+  return <section className="results-panel">
+    <div className="results-heading"><div><div className="eyebrow left"><span className="eyebrow-line" /> IMPORT COMPLETE</div><h2>Your timeline,<br /><em>decoded.</em></h2><p>{fileName} · {result.format}</p></div><div className="parsed-stamp"><Check size={15}/> LOCAL PARSE SUCCESSFUL</div></div>
+    <div className="stats-grid">
+      <div className="stat-card"><span>LOCATION POINTS</span><strong>{result.points.length.toLocaleString()}</strong><small>Coordinates extracted</small></div>
+      <div className="stat-card"><span>VISITED PLACES</span><strong>{result.visits.length.toLocaleString()}</strong><small>Place records detected</small></div>
+      <div className="stat-card"><span>JOURNEYS DETECTED</span><strong>{result.journeys.length.toLocaleString()}</strong><small>Estimated time groups</small></div>
+      <div className="stat-card"><span>DATE RANGE</span><strong className="stat-date">{dateLabel(result.dateRange.start)}</strong><small>to {dateLabel(result.dateRange.end)}</small></div>
+    </div>
+    <RoutePreview points={result.points} />
+    {result.warnings.length > 0 && <div className="import-warnings"><strong>Import notes</strong>{result.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>}
+    <div className="results-columns">
+      <div className="result-list"><div className="result-list-title">VISITED PLACES <span>{result.visits.length}</span></div>
+        {result.visits.length ? result.visits.slice(0, 12).map((visit) => <div className="result-row" key={visit.id}><span className="result-pin"><MapPin size={14}/></span><span><strong>{visit.label}</strong><small>{dateLabel(visit.timestamp)}</small></span><span className="result-coords">{visit.latitude.toFixed(3)}, {visit.longitude.toFixed(3)}</span></div>) : <p className="empty-result">This export contains GPS points but no separate place-visit records.</p>}
+        {result.visits.length > 12 && <p className="more-results">And {(result.visits.length - 12).toLocaleString()} more places in this import.</p>}
+      </div>
+      <div className="result-list"><div className="result-list-title">DETECTED JOURNEYS <span>{result.journeys.length}</span></div>
+        {result.journeys.slice(0, 10).map((journey) => <div className="journey-row" key={journey.id}><div><strong>{journey.title}</strong><small>{dateLabel(journey.start)}{journey.end && journey.end !== journey.start ? " — " + dateLabel(journey.end) : ""}</small></div><span>{formatDistance(journey.distanceKm)}</span></div>)}
+        {result.journeys.length > 10 && <p className="more-results">Showing 10 of {result.journeys.length} groups.</p>}
+      </div>
+    </div>
+    <p className="heuristic-note">Journey groups are an initial estimate based on time gaps and large location jumps. You’ll be able to merge, split and edit them in the journey editor.</p>
+  </section>;
+}
 
 function App() {
   const [active, setActive] = useState<"home" | "import">("home");
   const [file, setFile] = useState<ImportFile | null>(null);
+  const [importResult, setImportResult] = useState<TimelineImportResult | null>(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -20,24 +84,16 @@ function App() {
 
   const acceptFile = useCallback(async (selected?: File) => {
     if (!selected) return;
-    setError("");
+    setError(""); setFile(null); setImportResult(null);
     const extension = selected.name.toLowerCase().split(".").pop() ?? "";
-    if (!["json", "gpx", "csv"].includes(extension)) {
-      setError("That file type isn't supported yet. Choose a JSON, GPX, or CSV file.");
-      return;
-    }
-    if (selected.size > 100 * 1024 * 1024) {
-      setError("This file is larger than 100 MB. Please choose a smaller export.");
-      return;
-    }
+    if (extension !== "json") { setError("The Google Timeline parser currently accepts JSON exports. GPX and CSV imports are planned next."); return; }
+    if (selected.size > 100 * 1024 * 1024) { setError("This file is larger than 100 MB. Please choose a smaller export."); return; }
     try {
       const content = await selected.text();
-      if (extension === "json") JSON.parse(content);
-      if (extension === "gpx" && !content.trim().includes("<")) throw new Error("Invalid GPX");
-      setFile({ name: selected.name, size: selected.size, kind: extension.toUpperCase(), content });
-    } catch {
-      setError(extension === "json" ? "This JSON file could not be read. Check that it is a valid export." : "This file could not be read. Please check its contents.");
-    }
+      const parsed = parseGoogleTimeline(JSON.parse(content));
+      setImportResult(parsed);
+      setFile({ name: selected.name, size: selected.size, kind: "GOOGLE TIMELINE JSON" });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "This file could not be read. Please check that it is a supported Google Timeline JSON export."); }
   }, []);
 
   const openImport = () => { setActive("import"); setMobileMenu(false); };
@@ -116,11 +172,12 @@ function App() {
           <div className="import-heading"><button className="back-link" onClick={() => setActive("home")}>← Back to overview</button><div className="eyebrow left"><span className="eyebrow-line" /> STEP 01 — IMPORT</div><h1>Let's start with<br /><em>where you've been.</em></h1><p>Bring in your travel history. We'll turn the raw coordinates into a journey you can shape into a film.</p></div>
           <div className="import-layout">
             <div className={dragging ? "dropzone dropzone-active" : "dropzone"} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(e) => { e.preventDefault(); setDragging(false); void acceptFile(e.dataTransfer.files[0]); }}>
-              {!file ? <><div className="upload-symbol"><Upload size={23} /></div><h2>Drop your travel file here</h2><p>or choose a file from your device</p><button className="button button-primary" onClick={() => inputRef.current?.click()}>Choose a file <ArrowRight size={15} /></button><input ref={inputRef} type="file" accept=".json,.gpx,.csv" hidden onChange={(e) => void acceptFile(e.target.files?.[0])} /><span className="drop-hint">JSON, GPX or CSV · Up to 100 MB</span></> : <><div className="upload-symbol success"><Check size={23} /></div><h2>File added</h2><p className="file-name">{file.name}</p><span className="drop-hint">{file.kind} · {formatSize(file.size)} · Read locally</span><button className="button button-outline" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = ""; }}>Choose another file</button></>}
+              {!file ? <><div className="upload-symbol"><Upload size={23} /></div><h2>Drop your travel file here</h2><p>or choose a file from your device</p><button className="button button-primary" onClick={() => inputRef.current?.click()}>Choose a file <ArrowRight size={15} /></button><input ref={inputRef} type="file" accept=".json" hidden onChange={(e) => void acceptFile(e.target.files?.[0])} /><span className="drop-hint">Google Timeline JSON · Up to 100 MB</span></> : <><div className="upload-symbol success"><Check size={23} /></div><h2>File added</h2><p className="file-name">{file.name}</p><span className="drop-hint">{file.kind} · {formatSize(file.size)} · Parsed locally</span><button className="button button-outline" onClick={() => { setFile(null); setImportResult(null); setError(""); if (inputRef.current) inputRef.current.value = ""; }}>Choose another file</button></>}
               {error && <div className="error-message" role="alert">{error}</div>}
             </div>
             <aside className="format-panel"><div className="panel-kicker">SUPPORTED SOURCES</div><h3>Bring data from<br />your favourite places.</h3>{formats.map((f) => <div className="format-row" key={f.label}><span className="format-icon"><f.icon size={17} /></span><span><strong>{f.label}</strong><small>{f.detail}</small></span><ChevronRight size={15} /></div>)}<div className="privacy-callout"><LockKeyhole size={16} /><span><strong>Your data stays yours.</strong><small>Files are read in this browser. Nothing is uploaded to a RouteFrame server.</small></span></div></aside>
           </div>
+          <TimelineResults result={importResult} fileName={file?.name ?? ""} />}
           <div className="import-foot"><CircleHelp size={14} /> Need help exporting your Google Maps Timeline? <a href="https://support.google.com/maps/answer/6258979" target="_blank" rel="noreferrer">View Google's guide <ArrowRight size={12} /></a></div>
         </section>
       )}
