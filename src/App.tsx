@@ -17,8 +17,8 @@ function RoutePreview({ points }: { points: TimelinePoint[] }) {
   const source = routePoints.length ? routePoints : points;
   const stride = Math.max(1, Math.ceil(source.length / 1800));
   const sampled = source.filter((_, index) => index % stride === 0);
-  const latitudes = sampled.map((point) => point.latitude);
-  const longitudes = sampled.map((point) => point.longitude);
+  const latitudes = points.map((point) => point.latitude);
+  const longitudes = points.map((point) => point.longitude);
   const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
   const minLon = Math.min(...longitudes), maxLon = Math.max(...longitudes);
   const latSpan = Math.max(maxLat - minLat, 0.0001);
