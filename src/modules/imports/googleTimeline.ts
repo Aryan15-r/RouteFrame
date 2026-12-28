@@ -289,7 +289,7 @@ export function parseGoogleTimeline(input: unknown): TimelineImportResult {
   let format = "Unknown Google Timeline format";
   let extracted: TimelinePoint[] = [];
 
-  if (Array.isArray(input) || (isRecord(input) && Array.isArray(input.semanticSegments))) {
+  if (Array.isArray(input) || (isRecord(input) && (Array.isArray(input.semanticSegments) || Array.isArray(input.rawSignals)))) {
     format = "Google Timeline · phone export";
     extracted = extractPhoneSegments(input, warnings);
   } else if (isRecord(input) && Array.isArray(input.locations)) {
